@@ -92,7 +92,9 @@ function withAuthHeaders(extra = {}) {
 
 async function getNotifications(since, options = {}) {
   const params = new URLSearchParams();
-  params.set("all", "true");
+  // By default, GitHub returns only unread notifications.
+  // Respect options.all to include read ones when explicitly requested.
+  if (options.all) params.set("all", "true");
   if (since) params.set("since", since);
   params.set("per_page", "100");
 
@@ -172,11 +174,13 @@ async function main() {
   const help = args.includes("-h") || args.includes("--help");
   const dryRun = args.includes("--dry-run");
   const alsoUnsubscribe = args.includes("--unsubscribe");
+  const includeAll = args.includes("--all");
   const sinceArg = args.find((a) => !a.startsWith("-"));
 
   if (help || !sinceArg) {
-    console.log(`Usage: ${basename(process.argv[0])} ${basename(process.argv[1])} <since> [--dry-run] [--unsubscribe]`);
+    console.log(`Usage: ${basename(process.argv[0])} ${basename(process.argv[1])} <since> [--dry-run] [--unsubscribe] [--all]`);
     console.log("  <since>: ISO 8601 (YYYY-MM-DDTHH:MM:SSZ) or shorthand like 7d / 24h");
+    console.log("  --all: Include read notifications (default is unread-only)");
     process.exit(help ? 0 : 1);
   }
 
@@ -188,26 +192,27 @@ async function main() {
     process.exit(1);
   }
 
-  const notifications = await getNotifications(sinceISO);
+  const notifications = await getNotifications(sinceISO, { all: includeAll });
   let processed = 0;
 
   for (const notification of notifications) {
+    // Skip already-read notifications unless --all is used
+    if (!includeAll && notification.unread === false) continue;
+
     // Only target phantom notifications (repo no longer accessible)
     const phantom = await shouldIncludeNotificationForRemoval(notification);
     if (!phantom) continue;
 
     if (dryRun) {
-      console.log(
-        `[DRY RUN] Would mark read &${alsoUnsubscribe ? " unsubscribe &" : ""} keep thread: ${notification.url} (${
-          notification.repository.full_name
-        })`
-      );
+      console.log(`[DRY RUN] Would mark read${alsoUnsubscribe ? " and unsubscribe" : ""}: ${notification.url} (${notification.repository.full_name})`);
       processed++;
       continue;
     }
 
-    console.log(`Marking read: ${notification.url} (${notification.repository.full_name})`);
-    await markNotificationRead(notification);
+    if (notification.unread) {
+      console.log(`Marking read: ${notification.url} (${notification.repository.full_name})`);
+      await markNotificationRead(notification);
+    }
     if (alsoUnsubscribe) {
       console.log(`Unsubscribing: ${notification.url} (${notification.repository.full_name})`);
       await unsubscribe(notification);

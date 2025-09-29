@@ -28,12 +28,13 @@ This often happens when repository access changes or due to GitHub UI quirks.
 2. **Run the script**
 
    ```bash
-   node index.cjs <since> [--dry-run] [--unsubscribe]
+   node index.cjs <since> [--dry-run] [--unsubscribe] [--all]
    ```
 
    - `<since>` = ISO8601 timestamp, or shorthand like `7d` / `24h`.
    - `--dry-run` = Show what would be acted on without changing anything.
    - `--unsubscribe` = Also unsubscribe from the matching threads.
+   - `--all` = Include read notifications too (default is unread-only).
    - Example:
 
      ```bash
