@@ -16,11 +16,14 @@ This often happens when repository access changes or due to GitHub UI quirks.
 
 ## 🚀 Usage
 
-1. **Export your token**
+1. **Provide your token**
 
-   ```bash
-   export GITHUB_TOKEN=ghp_XXXXXXXXXXXXXXXXXXXXXXXXXXXX
-   ```
+   - Option A (auto-loaded): Create a `.env` file with
+     `GITHUB_TOKEN=ghp_XXXXXXXXXXXXXXXXXXXXXXXXXXXX`
+   - Option B: Export env var manually
+     ```bash
+     export GITHUB_TOKEN=ghp_XXXXXXXXXXXXXXXXXXXXXXXXXXXX
+     ```
 
 2. **Run the script**
 

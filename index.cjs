@@ -1,5 +1,54 @@
 #!/usr/bin/env node
 const { basename } = require("node:path");
+const fs = require("node:fs");
+
+// --- .env loader (no external deps) ---
+function loadDotEnv() {
+  const candidates = [".env", ".env.local"]; // .env takes precedence
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    try {
+      const text = fs.readFileSync(file, "utf8");
+      for (const rawLine of text.split(/\r?\n/)) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#")) continue;
+        const exportPrefix = line.startsWith("export ") ? "export " : "";
+        const eqIdx = line.indexOf("=");
+        if (eqIdx === -1) continue;
+        const key = line.slice(exportPrefix.length, eqIdx).trim();
+        let val = line.slice(eqIdx + 1).trim();
+
+        // Strip inline comments only if not quoted
+        const isDQ = val.startsWith('"') && val.endsWith('"');
+        const isSQ = val.startsWith("'") && val.endsWith("'");
+        if (!isDQ && !isSQ) {
+          const hashIdx = val.indexOf(" #");
+          if (hashIdx > -1) val = val.slice(0, hashIdx).trimEnd();
+        }
+
+        if ((isDQ && val.length >= 2) || (isSQ && val.length >= 2)) {
+          val = val.slice(1, -1);
+          if (isDQ) {
+            val = val
+              .replace(/\\n/g, "\n")
+              .replace(/\\r/g, "\r")
+              .replace(/\\t/g, "\t")
+              .replace(/\\\\/g, "\\")
+              .replace(/\"/g, '"');
+          }
+        }
+
+        if (!(key in process.env)) {
+          process.env[key] = val;
+        }
+      }
+    } catch (e) {
+      console.warn(`Failed to read ${file}:`, e.message);
+    }
+  }
+}
+
+loadDotEnv();
 
 // --- Config & Utils ---
 function getGithubToken() {
